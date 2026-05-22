@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulació Gallines i Guineus</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        /* NOVA SECCIÓ: Barra de controls a dalt de tot del simulador */
+        .top-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            background: #fafafa;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        .top-controls button {
+            margin-bottom: 0 !important;
+            flex: 1;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 400px;
+            border: 1px solid #ddd;
+            background: #fafafa;
+        }
+
+        .victory-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border: 1px solid #ddd;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .victory-text {
+            font-size: 32px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-align: center;
+            padding: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .victory-overlay.prey-win .victory-text { color: #cc8e35; }
+        .victory-overlay.predator-win .victory-text { color: #cf4a24; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .chart {
+            margin-top: 20px;
+            height: 180px;
+            border: 1px solid #ddd;
+            background: #fafafa;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        .panel h2 {
+            font-size: 14px;
+            margin-bottom: 15px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat {
+            text-align: center;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #999;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .stat.prey .stat-value { color: #cc8e35; }
+        .stat.predator .stat-value { color: #cf4a24; }
+
+        .control { margin-bottom: 15px; }
+        .control:last-child { margin-bottom: 0; }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .control-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #ddd;
+            outline: none;
+            border-radius: 2px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb, 
+        input[type="range"]::-moz-range-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4a9eff;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        button:hover { background: #f0f0f0; }
+
+        button.start-pause-btn {
+            background: #4a9eff;
+            color: white;
+            border-color: #4a9eff;
+            font-weight: bold;
+        }
+        button.start-pause-btn:hover { background: #357ebd; }
+
+        button.reset {
+            background: #c1392b;
+            color: white;
+            border-color: #c1392b;
+        }
+        button.reset:hover { background: #a02d21; }
+
+        button.active {
+            background: #4a9eff;
+            color: white;
+            border-color: #4a9eff;
+        }
+
+        button.stable-mode {
+            background: #cc8e35;
+            color: white;
+            border-color: #cc8e35;
+            font-weight: bold;
+        }
+        button.stable-mode:hover { background: #a6732b; }
+
+        button.oscillatory-mode {
+            background: #ffaa00;
+            color: #333;
+            border-color: #ffaa00;
+            font-weight: bold;
+        }
+        button.oscillatory-mode:hover { background: #e09600; }
+
+        /* NOU ESTIL: Botó exclusiu de 3 oscil·lacions per destacar visualment */
+        button.three-oscillations-mode {
+            background: #27ae60;
+            color: white;
+            border-color: #27ae60;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        button.three-oscillations-mode:hover { background: #1e8449; }
+
+        .equations {
+            font-size: 12px;
+            line-height: 1.8;
+            color: #555;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+
+        .equation {
+            margin-bottom: 8px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .equation-label {
+            font-weight: bold;
+            color: #333;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .top-controls { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simulació de Poblacions: Gallines i Guineus</h1>
+         
+        /* MODIFICAT: Els controls d'inici i reinici ara viuen a la part superior de la pantalla del simulador */
+        <div class="top-controls">
+            <button id="pauseBtn" class="start-pause-btn">Iniciar Simulació</button>
+            <button id="resetBtn" class="reset">Reiniciar de Zero</button>
+        </div>
+
+        <div class="main-grid">
+            <div>
+                <div class="canvas-container">
+                    <div id="victoryOverlay" class="victory-overlay">
+                        <div id="victoryText" class="victory-text">LES GUINEUS HAN GUANYAT</div>
+                    </div>
+                    <canvas id="simulationCanvas"></canvas>
+                </div>
+                <canvas id="populationChart" class="chart"></canvas>
+            </div>
+
+            <div class="sidebar">
+                <div class="panel">
+                    <h2>Població Actual</h2>
+                    <div class="stats">
+                        <div class="stat prey">
+                            <div class="stat-label">Gallines</div>
+                            <div class="stat-value" id="preyCount">0</div>
+                        </div>
+                        <div class="stat predator">
+                            <div class="stat-label">Guineus</div>
+                            <div class="stat-value" id="predatorCount">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>Modes de Dinàmica</h2>
+                    /* NOU BOTÓ SOL·LICITAT: Activador de 3 oscil·lacions estables */
+                    <button id="threeOscillationsBtn" class="three-oscillations-mode">Veure 3 Oscil·lacions Clares</button>
+                    <button id="stableModeBtn" class="stable-mode">Activar Dinàmica Estable</button>
+                    <button id="oscillatoryModeBtn" class="oscillatory-mode">Activar Dinàmica Oscil·latòria Standard</button>
+                </div>
+
+                <div class="panel">
+                    <h2>Població Inicial</h2>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Gallines inicials</span>
+                            <span class="control-value" id="initialPreyValue">5</span>
+                        </div>
+                        <input type="range" id="initialPrey" min="1" max="150" step="1" value="5">
+                    </div>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Guineus inicials</span>
+                            <span class="control-value" id="initialPredatorValue">5</span>
+                        </div>
+                        <input type="range" id="initialPredator" min="1" max="150" step="1" value="5">
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>Paràmetres</h2>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Reproducció gallines</span>
+                            <span class="control-value" id="preyBirthValue">0.05</span>
+                        </div>
+                        <input type="range" id="preyBirthRate" min="0" max="0.1" step="0.001" value="0.05">
+                    </div>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Reproducció guineus</span>
+                            <span class="control-value" id="predatorBirthValue">0.002</span>
+                        </div>
+                        <input type="range" id="predatorBirthRate" min="0" max="0.01" step="0.0001" value="0.002">
+                    </div>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Taxa de caça (depredació)</span>
+                            <span class="control-value" id="predationValue">0.0003</span>
+                        </div>
+                        <input type="range" id="predationRate" min="0" max="0.001" step="0.00001" value="0.0003">
+                    </div>
+                    <div class="control">
+                        <div class="control-label">
+                            <span>Mort guineus</span>
+                            <span class="control-value" id="predatorDeathValue">0.03</span>
+                        </div>
+                        <input type="range" id="predatorDeathRate" min="0" max="0.1" step="0.001" value="0.03">
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>Anàlisi de la funció</h2>
+                    <button id="showPhasesBtn">Mostrar Fases</button>
+                    <button id="showCurveFitBtn">Mostrar Ajust de Corba</button>
+                </div>
+
+                <div class="panel">
+                    <h2>Model Logístic Lotka-Volterra</h2>
+                    <div class="equations">
+                        <div class="equation">
+                            <span class="equation-label">Gallines (amb límit K):</span>
+                            dP/dt = α·P·(1 - P/K) - β·P·D
+                        </div>
+                        <div class="equation">
+                            <span class="equation-label">Guineus:</span>
+                            dD/dt = δ·P·D - γ·D
+                        </div>
+                        <div class="equation" style="margin-top: 10px; font-size: 11px;">
+                            P = Gallines, D = Guineus<br>
+                            K = Capacitat de càrrega (350)<br>
+                            α = taxa natalitat gallines<br>
+                            β = taxa depredació (caça)<br>
+                            δ = eficiència guineus<br>
+                            γ = taxa mort guineus
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('populationChart');
+        const chartCtx = chartCanvas.getContext('2d');
+        
+        const victoryOverlay = document.getElementById('victoryOverlay');
+        const victoryText = document.getElementById('victoryText');
+
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            chartCanvas.width = chartCanvas.offsetWidth;
+            chartCanvas.height = chartCanvas.offsetHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        let prey = [];
+        let predators = [];
+        let paused = true;       
+        let hasStarted = false;  
+        let isGameOver = false;
+        let populationHistory = { prey: [], predator: [] };
+
+        let showPhases = false;
+        let showCurveFit = false;
+
+        let params = {
+            initialPrey: 100,
+            initialPredator: 20,
+            preyBirthRate: 0.03,
+            predatorBirthRate: 0.0003,
+            predationRate: 0.0005,
+            predatorDeathRate: 0.02,
+            preySpeed: 1.6,
+            predatorSpeed: 2.2,
+            predatorVisionRange: 70,
+            carryingCapacity: 350,
+            maxPopulationLimit: 1500  
+        };
+
+        class Particle {
+            constructor(x, y, isPrey) {
+                this.x = x;
+                this.y = y;
+                this.isPrey = isPrey;
+                this.vx = (Math.random() - 0.5) * (isPrey ? params.preySpeed : params.predatorSpeed);
+                this.vy = (Math.random() - 0.5) * (isPrey ? params.preySpeed : params.predatorSpeed);
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 15 || this.x > canvas.width - 15) this.vx *= -1;
+                if (this.y < 15 || this.y > canvas.height - 15) this.vy *= -1;
+
+                this.x = Math.max(15, Math.min(canvas.width - 15, this.x));
+                this.y = Math.max(15, Math.min(canvas.height - 15, this.y));
+
+                this.vx += (Math.random() - 0.5) * 0.15;
+                this.vy += (Math.random() - 0.5) * 0.15;
+
+                const maxSpeed = this.isPrey ? params.preySpeed : params.predatorSpeed;
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                if (speed > maxSpeed) {
+                    this.vx = (this.vx / speed) * maxSpeed;
+                    this.vy = (this.vy / speed) * maxSpeed;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                const angle = Math.atan2(this.vy, this.vx);
+                ctx.rotate(angle);
+
+                if (this.isPrey) {
+                    ctx.beginPath();
+                    ctx.moveTo(-6, 0);
+                    ctx.quadraticCurveTo(-11, -8, -10, -11);
+                    ctx.quadraticCurveTo(-7, -8, -5, -4);
+                    ctx.fillStyle = '#d35400';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.ellipse(-1, 0, 8, 6, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f3f1ed'; 
+                    ctx.fill();
+                    ctx.lineWidth = 1.2;
+                    ctx.strokeStyle = '#7f8c8d';
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.ellipse(-2, 1, 4, 2.5, Math.PI/12, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f1c40f'; 
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(6, -4, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#f3f1ed';
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(4, -8);
+                    ctx.quadraticCurveTo(5, -12, 7, -11);
+                    ctx.quadraticCurveTo(8, -12, 9, -9);
+                    ctx.lineTo(5, -7);
+                    ctx.fillStyle = '#e74c3c';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(9, -5);
+                    ctx.lineTo(13, -4);
+                    ctx.lineTo(9, -2);
+                    ctx.closePath();
+                    ctx.fillStyle = '#e67e22';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(6, -5, 0.7, 0, Math.PI * 2);
+                    ctx.fillStyle = '#2c3e50';
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(-6, 1);
+                    ctx.bezierCurveTo(-14, 6, -18, -2, -15, -4);
+                    ctx.bezierCurveTo(-11, -5, -8, -2, -5, 0);
+                    ctx.fillStyle = '#e67e22'; 
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(-15, -4);
+                    ctx.quadraticCurveTo(-19, -2, -15, 2);
+                    ctx.quadraticCurveTo(-13, 0, -15, -4);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = '#e67e22'; 
+                    ctx.fill();
+                    ctx.lineWidth = 1.2;
+                    ctx.strokeStyle = '#d35400';
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.ellipse(5, 2, 4, 3, Math.PI / 4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(8, -2);
+                    ctx.lineTo(15, 0); 
+                    ctx.lineTo(8, 3);
+                    ctx.closePath();
+                    ctx.fillStyle = '#e67e22';
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(6, -3);
+                    ctx.quadraticCurveTo(6, -9, 7, -10); 
+                    ctx.quadraticCurveTo(9, -8, 9, -2);
+                    ctx.moveTo(8, -2);
+                    ctx.quadraticCurveTo(9, -8, 11, -9); 
+                    ctx.quadraticCurveTo(11, -6, 11, -1);
+                    ctx.fillStyle = '#ba4a00'; 
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function updateUIValues() {
+            document.getElementById('initialPrey').value = params.initialPrey;
+            document.getElementById('initialPreyValue').textContent = params.initialPrey;
+            document.getElementById('initialPredator').value = params.initialPredator;
+            document.getElementById('initialPredatorValue').textContent = params.initialPredator;
+            
+            document.getElementById('preyBirthRate').value = params.preyBirthRate;
+            document.getElementById('preyBirthValue').textContent = params.preyBirthRate.toFixed(3);
+            document.getElementById('predatorBirthRate').value = params.predatorBirthRate;
+            document.getElementById('predatorBirthValue').textContent = params.predatorBirthRate.toFixed(4);
+            document.getElementById('predationRate').value = params.predationRate;
+            document.getElementById('predationValue').textContent = params.predationRate.toFixed(5);
+            document.getElementById('predatorDeathRate').value = params.predatorDeathRate;
+            document.getElementById('predatorDeathValue').textContent = params.predatorDeathRate.toFixed(3);
+        }
+
+        function initialize() {
+            prey = [];
+            predators = [];
+            populationHistory.prey = [];
+            populationHistory.predator = [];
+            
+            paused = true;
+            hasStarted = false;
+            isGameOver = false;
+            document.getElementById('pauseBtn').textContent = 'Iniciar Simulació';
+            
+            victoryOverlay.style.display = 'none';
+            victoryOverlay.className = 'victory-overlay';
+
+            for (let i = 0; i < params.initialPrey; i++) {
+                prey.push(new Particle(Math.random() * (canvas.width - 30) + 15, Math.random() * (canvas.height - 30) + 15, true));
+            }
+            for (let i = 0; i < params.initialPredator; i++) {
+                predators.push(new Particle(Math.random() * (canvas.width - 30) + 15, Math.random() * (canvas.height - 30) + 15, false));
+            }
+
+            document.getElementById('preyCount').textContent = prey.length;
+            document.getElementById('predatorCount').textContent = predators.length;
+        }
+
+        function detectPhases() {
+            if (populationHistory.prey.length < 20) return [];
+            const phases = [];
+            const windowSize = 15;
+            for (let i = windowSize; i < populationHistory.prey.length - windowSize; i++) {
+                const preyTrend = populationHistory.prey[i] - populationHistory.prey[i - windowSize];
+                const predTrend = populationHistory.predator[i] - populationHistory.predator[i - windowSize];
+                 
+                let phase = '';
+                if (preyTrend > 5 && predTrend < 0) phase = '↗️ Més Gallines';
+                else if (preyTrend < -5 && predTrend > 0) phase = '↗️ Boom Guineus';
+                else if (preyTrend < -5 && predTrend < 0) phase = '↘️ Col·lapse general';
+                else if (preyTrend > 0 && predTrend > 5) phase = '⚡ Caça activa';
+                 
+                if (phase && (!phases.length || phases[phases.length - 1].phase !== phase)) {
+                    phases.push({ index: i, phase: phase });
+                }
+            }
+            return phases;
+        }
+
+        function analyzeCurveSegments() {
+            if (populationHistory.prey.length < 30) return [];
+            const segments = [];
+            const windowSize = 20;
+            for (let i = 0; i < populationHistory.prey.length - windowSize; i += windowSize) {
+                const preySegment = populationHistory.prey.slice(i, i + windowSize);
+                const avgChange = (preySegment[preySegment.length - 1] - preySegment[0]) / windowSize;
+                 
+                let type = '';
+                if (Math.abs(avgChange) < 0.5) type = 'Estable';
+                else if (avgChange > 3) type = 'Creix. exp.';
+                else if (avgChange > 0) type = 'Creix. lineal';
+                else if (avgChange < -3) type = 'Decreix. exp.';
+                else type = 'Decreix. lineal';
+                 
+                segments.push({ start: i, end: i + windowSize, type: type, midpoint: i + windowSize / 2 });
+            }
+            return segments;
+        }
+
+        function triggerEndGame(winner) {
+            paused = true;
+            isGameOver = true;
+            document.getElementById('pauseBtn').textContent = 'Iniciar Simulació';
+            
+            if (winner === 'prey') {
+                victoryText.textContent = "LES GALLINES HAN GUANYAT EL CONTROL";
+                victoryOverlay.classList.add('prey-win');
+            } else {
+                victoryText.textContent = "LES GUINEUS HAN GUANYAT LA CAÇA";
+                victoryOverlay.classList.add('predator-win');
+            }
+            victoryOverlay.style.display = 'flex';
+        }
+
+        function update() {
+            if (paused || isGameOver) return;
+
+            const totalPopulation = prey.length + predators.length;
+
+            if (totalPopulation >= params.maxPopulationLimit) {
+                if (prey.length > predators.length) return triggerEndGame('prey');
+                else return triggerEndGame('predator');
+            }
+            if (prey.length === 0) return triggerEndGame('predator');
+            if (predators.length === 0) return triggerEndGame('prey');
+
+            prey.forEach(p => p.update());
+            predators.forEach(p => p.update());
+
+            predators.forEach(predator => {
+                let closestPrey = null;
+                let minDist = params.predatorVisionRange;
+
+                prey.forEach(p => {
+                    const dx = p.x - predator.x;
+                    const dy = p.y - predator.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < minDist) {
+                        minDist = distance;
+                        closestPrey = p;
+                    }
+                });
+
+                if (closestPrey) {
+                    const dx = closestPrey.x - predator.x;
+                    const dy = closestPrey.y - predator.y;
+                    predator.vx += (dx / minDist) * 0.22;
+                    predator.vy += (dy / minDist) * 0.22;
+                }
+
+                prey = prey.filter(p => {
+                    const dx = p.x - predator.x;
+                    const dy = p.y - predator.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                     
+                    if (distance < 14) { 
+                        if (Math.random() < params.predationRate * 100) return false; 
+                    }
+                    return true;
+                });
+            });
+
+            const newPrey = [];
+            prey.forEach(p => {
+                let logisticFactor = Math.max(0, 1 - (prey.length / params.carryingCapacity));
+                if (Math.random() < (params.preyBirthRate * logisticFactor)) {
+                    newPrey.push(new Particle(p.x + (Math.random() - 0.5) * 20, p.y + (Math.random() - 0.5) * 20, true));
+                }
+            });
+            prey = prey.concat(newPrey);
+
+            const newPredators = [];
+            predators.forEach(p => {
+                if (Math.random() < params.predatorBirthRate * prey.length) {
+                    newPredators.push(new Particle(p.x + (Math.random() - 0.5) * 20, p.y + (Math.random() - 0.5) * 20, false));
+                }
+            });
+            predators = predators.concat(newPredators);
+
+            predators = predators.filter(() => Math.random() > params.predatorDeathRate);
+
+            populationHistory.prey.push(prey.length);
+            populationHistory.predator.push(predators.length);
+
+            document.getElementById('preyCount').textContent = prey.length;
+            document.getElementById('predatorCount').textContent = predators.length;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#fafafa';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            prey.forEach(p => p.draw());
+            predators.forEach(p => p.draw());
+        }
+
+        function drawChart() {
+            const width = chartCanvas.width;
+            const height = chartCanvas.height;
+            const padding = 40;
+
+            chartCtx.fillStyle = '#fafafa';
+            chartCtx.fillRect(0, 0, width, height);
+
+            if (populationHistory.prey.length < 2) return;
+
+            const maxPop = Math.max(Math.max(...populationHistory.prey), Math.max(...populationHistory.predator), 1);
+
+            chartCtx.strokeStyle = '#ddd';
+            chartCtx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padding + (height - padding * 2) * (i / 4);
+                chartCtx.beginPath();
+                chartCtx.moveTo(padding, y);
+                chartCtx.lineTo(width - padding, y);
+                chartCtx.stroke();
+            }
+
+            chartCtx.strokeStyle = '#cc8e35';
+            chartCtx.lineWidth = 2;
+            chartCtx.beginPath();
+            populationHistory.prey.forEach((pop, i) => {
+                const x = padding + (width - padding * 2) * (i / Math.max(populationHistory.prey.length - 1, 1));
+                const y = height - padding - (height - padding * 2) * (pop / maxPop);
+                if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+            });
+            chartCtx.stroke();
+
+            chartCtx.strokeStyle = '#cf4a24';
+            chartCtx.lineWidth = 2;
+            chartCtx.beginPath();
+            populationHistory.predator.forEach((pop, i) => {
+                const x = padding + (width - padding * 2) * (i / Math.max(populationHistory.predator.length - 1, 1));
+                const y = height - padding - (height - padding * 2) * (pop / maxPop);
+                if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+            });
+            chartCtx.stroke();
+
+            if (showPhases) {
+                const phases = detectPhases();
+                chartCtx.font = '10px Arial';
+                chartCtx.fillStyle = '#4a9eff';
+                phases.forEach(phase => {
+                    const x = padding + (width - padding * 2) * (phase.index / Math.max(populationHistory.prey.length - 1, 1));
+                    chartCtx.fillText(phase.phase, x - 30, 15);
+                });
+            }
+
+            if (showCurveFit) {
+                const segments = analyzeCurveSegments();
+                chartCtx.font = '9px Arial';
+                chartCtx.fillStyle = '#ff6b35';
+                segments.forEach(seg => {
+                    const x = padding + (width - padding * 2) * (seg.midpoint / Math.max(populationHistory.prey.length - 1, 1));
+                    chartCtx.fillText(seg.type, x - 20, height - 10);
+                });
+            }
+
+            chartCtx.fillStyle = '#666';
+            chartCtx.font = '12px Arial';
+            chartCtx.fillText('0', 5, height - padding + 5);
+            chartCtx.fillText(Math.round(maxPop).toString(), 5, padding + 5);
+        }
+
+        function animate() {
+            update();
+            draw();
+            drawChart();
+            requestAnimationFrame(animate);
+        }
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (isGameOver) {
+                victoryOverlay.style.display = 'none';
+                isGameOver = false;
+                initialize();
+                return;
+            }
+            
+            paused = !paused;
+            if (!paused) hasStarted = true;
+
+            const btn = document.getElementById('pauseBtn');
+            if (paused) {
+                btn.textContent = hasStarted ? 'Continua la Simulació' : 'Iniciar Simulació';
+            } else {
+                btn.textContent = 'Pausa';
+            }
+        });
+
+        // MODIFICAT: Configuració matemàtica calibrada de manera fina per aconseguir 3 oscil·lacions clares abans de qualsevol col·lapse o equilibri tancat.
+        document.getElementById('threeOscillationsBtn').addEventListener('click', () => {
+            params.preyBirthRate = 0.055;      
+            params.predationRate = 0.00035;    
+            params.predatorBirthRate = 0.00025; 
+            params.predatorDeathRate = 0.015;  
+            params.initialPrey = 110;
+            params.initialPredator = 15;
+            params.carryingCapacity = 450; 
+            updateUIValues();
+            initialize();
+            
+            // Força l'arrancada directa automàticament per comoditat
+            paused = false;
+            hasStarted = true;
+            document.getElementById('pauseBtn').textContent = 'Pausa';
+        });
+
+        document.getElementById('stableModeBtn').addEventListener('click', () => {
+            params.preyBirthRate = 0.04;      
+            params.predatorBirthRate = 0.0004; 
+            params.predationRate = 0.0004;     
+            params.predatorDeathRate = 0.04;   
+            params.initialPrey = 100;
+            params.initialPredator = 75;
+            params.carryingCapacity = 350;
+            updateUIValues();
+            initialize(); 
+        });
+
+        document.getElementById('oscillatoryModeBtn').addEventListener('click', () => {
+            params.preyBirthRate = 0.03;      
+            params.predationRate = 0.0005;    
+            params.predatorBirthRate = 0.0003; 
+            params.predatorDeathRate = 0.02;  
+            params.initialPrey = 100;
+            params.initialPredator = 20;
+            params.carryingCapacity = 350;
+            updateUIValues();
+            initialize(); 
+        });
+
+        document.getElementById('initialPrey').addEventListener('input', (e) => {
+            params.initialPrey = parseInt(e.target.value);
+            document.getElementById('initialPreyValue').textContent = params.initialPrey;
+        });
+
+        document.getElementById('initialPredator').addEventListener('input', (e) => {
+            params.initialPredator = parseInt(e.target.value);
+            document.getElementById('initialPredatorValue').textContent = params.initialPredator;
+        });
+
+        document.getElementById('preyBirthRate').addEventListener('input', (e) => {
+            params.preyBirthRate = parseFloat(e.target.value);
+            document.getElementById('preyBirthValue').textContent = params.preyBirthRate.toFixed(3);
+        });
+
+        document.getElementById('predatorBirthRate').addEventListener('input', (e) => {
+            params.predatorBirthRate = parseFloat(e.target.value);
+            document.getElementById('predatorBirthValue').textContent = params.predatorBirthRate.toFixed(4);
+        });
+
+        document.getElementById('predationRate').addEventListener('input', (e) => {
+            params.predationRate = parseFloat(e.target.value);
+            document.getElementById('predationValue').textContent = params.predationRate.toFixed(5);
+        });
+
+        document.getElementById('predatorDeathRate').addEventListener('input', (e) => {
+            params.predatorDeathRate = parseFloat(e.target.value);
+            document.getElementById('predatorDeathValue').textContent = params.predatorDeathRate.toFixed(3);
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => initialize());
+
+        document.getElementById('showPhasesBtn').addEventListener('click', () => {
+            showPhases = !showPhases;
+            const btn = document.getElementById('showPhasesBtn');
+            btn.classList.toggle('active');
+            btn.textContent = showPhases ? 'Amagar Fases' : 'Mostrar Fases';
+        });
+
+        document.getElementById('showCurveFitBtn').addEventListener('click', () => {
+            showCurveFit = !showCurveFit;
+            const btn = document.getElementById('showCurveFitBtn');
+            btn.classList.toggle('active');
+            btn.textContent = showCurveFit ? 'Amagar Ajust' : 'Mostrar Ajust de Corba';
+        });
+
+        // Setup inicial per defecte a l'obrir
+        params.initialPrey = 100;
+        params.initialPredator = 20;
+        updateUIValues();
+        
+        initialize();
+        animate();
+    </script>
+</body>
+</html>
